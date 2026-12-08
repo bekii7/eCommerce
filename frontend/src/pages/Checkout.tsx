@@ -10,7 +10,7 @@ import { ClipLoader } from "react-spinners";
 import { Order } from "../types";
 import DeliveryInfoForm from "../components/DeliveryInfoForm";
 import { toast } from "react-toastify";
-import { placeOrder, saveDeliveryInfo } from "../api";
+import { initializeChapaPayment, saveDeliveryInfo } from "../api";
 import { useDeliveryInfoContext } from "../contexts/DeliveryInfoContext";
 
 const CheckoutPage = () => {
@@ -28,8 +28,12 @@ const CheckoutPage = () => {
 
   const onSubmit: SubmitHandler<Order> = async (data) => {
     try {
-      const response = await placeOrder({
-        body: { products: cartState.items, ...data },
+      const response = await initializeChapaPayment({
+        body: {
+          products: cartState.items,
+          ...data,
+          frontendUrl: window.location.origin,
+        },
       });
 
       if (data.deliveryInfo.saveInfo)
@@ -46,10 +50,12 @@ const CheckoutPage = () => {
         throw new Error(resData.message);
       }
 
-      cartDispatch({ type: CartActions.CLEAR_CART, from: "placeOrder" });
-      toast.success(
-        "Order submitted successfully! You will receive an email with the order details."
-      );
+      if (resData.mock) {
+        const target = new URL(resData.checkoutUrl);
+        navigate(`${target.pathname}${target.search}`);
+      } else {
+        window.location.href = resData.checkoutUrl;
+      }
     } catch (err: any) {
       toast.error(err.message);
     }
@@ -164,7 +170,7 @@ const CheckoutPage = () => {
                 "relative flex items-center justify-center w-full px-4 py-2 mt-4 font-bold text-white bg-orange-500 rounded-md transition-all outline-none disabled:bg-orange-400",
                 { "hover:bg-orange-600": !isSubmitting }
               )}
-              disabled={isSubmitting}
+              disabled={isSubmitting || cartState.size === 0}
             >
               {isSubmitting && (
                 <ClipLoader
@@ -173,7 +179,7 @@ const CheckoutPage = () => {
                   className="absolute left-4"
                 />
               )}
-              {isSubmitting ? "Ordering" : "Place Order"}
+              {isSubmitting ? "Redirecting..." : "Proceed to Payment"}
             </button>
           </form>
         </FormProvider>

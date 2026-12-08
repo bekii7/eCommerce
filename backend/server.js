@@ -9,6 +9,7 @@ import {
   orderRouter,
   deliveryInfoRouter,
   cartRouter,
+  paymentRouter,
   testRouter,
   userRouter,
 } from "./routes/route.js";
@@ -39,6 +40,7 @@ app.use("/api/categories", categoriesRouter);
 app.use("/api/order", orderRouter);
 app.use("/api/delivery-info", deliveryInfoRouter);
 app.use("/api/cart", cartRouter);
+app.use("/api/payment", paymentRouter);
 app.use("/api/user", userRouter);
 app.use("/api/test", testRouter);
 

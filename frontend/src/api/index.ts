@@ -88,6 +88,67 @@ export const placeOrder = async ({
   return response;
 };
 
+export const initializeChapaPayment = async ({
+  body,
+}: {
+  body: {
+    products: cartItem[];
+    deliveryInfo: DeliveryInfo;
+    frontendUrl: string;
+  };
+}) => {
+  const response = await fetch(
+    `${baseServerUrl}/api/payment/chapa/initialize`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        authorization: getToken(),
+      },
+      body: JSON.stringify(body),
+    }
+  );
+
+  return response;
+};
+
+export const completeMockChapaPayment = async ({
+  txRef,
+  action,
+  method,
+}: {
+  txRef: string;
+  action: "success" | "failed" | "cancel";
+  method?: string;
+}) => {
+  const response = await fetch(
+    `${baseServerUrl}/api/payment/chapa/mock-complete`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        authorization: getToken(),
+      },
+      body: JSON.stringify({ txRef, action, method }),
+    }
+  );
+
+  return response;
+};
+
+export const verifyChapaPayment = async (txRef: string) => {
+  const response = await fetch(
+    `${baseServerUrl}/api/payment/chapa/verify/${encodeURIComponent(txRef)}`,
+    {
+      headers: {
+        authorization: getToken(),
+      },
+    }
+  );
+
+  return response;
+};
+
 export const placeCustomOrder = async ({
   body,
 }: {

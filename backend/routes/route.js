@@ -16,6 +16,12 @@ import { getCart, updateCart } from "../controllers/cart.js";
 import { supabaseAdmin } from "../config/supabase.js";
 import expressAsyncHandler from "express-async-handler";
 import { deleteAccount, updateProfile } from "../controllers/user.js";
+import {
+  chapaWebhook,
+  completeMockChapaPayment,
+  initializeChapaPayment,
+  verifyChapaPayment,
+} from "../controllers/payment.js";
 
 // PRODUCT ROUTER
 export const productsRouter = express.Router();
@@ -60,6 +66,14 @@ export const cartRouter = express.Router();
 cartRouter.use(authMiddleware);
 cartRouter.route("/get-items").get(getCart);
 cartRouter.route("/update-items").post(updateCart);
+
+// PAYMENT ROUTER
+export const paymentRouter = express.Router();
+paymentRouter.route("/chapa/webhook").post(chapaWebhook);
+paymentRouter.use(authMiddleware);
+paymentRouter.route("/chapa/initialize").post(initializeChapaPayment);
+paymentRouter.route("/chapa/mock-complete").post(completeMockChapaPayment);
+paymentRouter.route("/chapa/verify/:txRef").get(verifyChapaPayment);
 
 // TEST ROUTER
 export const testRouter = express.Router();
