@@ -1,7 +1,8 @@
 import crypto from "crypto";
 import asynchandler from "express-async-handler";
-import { sDatabase } from "../config/supabase.js";
+import { sDatabaseAdmin as sDatabase } from "../config/supabase.js";
 import wc from "../config/woocommerce.js";
+import { decrementWooCommerceStock } from "../utils/utils.js";
 
 // In-memory store for mock and pending Chapa payment sessions
 const paymentSessions = new Map();
@@ -29,11 +30,30 @@ const resolveOrderItems = async (products) => {
     let unitPrice = parseFloat(price);
     try {
       const wcRes = await wc.get(`products/${id}`);
-      const wcPrice = parseFloat(wcRes?.data?.price);
+      const wcProduct = wcRes?.data;
+      const wcPrice = parseFloat(wcProduct?.price);
       if (!Number.isNaN(wcPrice) && wcPrice > 0) {
         unitPrice = wcPrice;
       }
-    } catch {
+
+      if (wcProduct?.stock_status === "outofstock") {
+        const err = new Error(`"${name}" is currently out of stock.`);
+        err.statusCode = 400;
+        throw err;
+      }
+
+      if (
+        typeof wcProduct?.stock_quantity === "number" &&
+        Number(quantity) > wcProduct.stock_quantity
+      ) {
+        const err = new Error(
+          `Only ${wcProduct.stock_quantity} left in stock for "${name}".`
+        );
+        err.statusCode = 400;
+        throw err;
+      }
+    } catch (err) {
+      if (err?.statusCode === 400) throw err;
       // Fallback to client price when WooCommerce lookup is unavailable
     }
 
@@ -75,6 +95,7 @@ const saveOrderToDatabase = async (session) => {
 
   session.orderSaved = true;
   session.orderData = data;
+  await decrementWooCommerceStock(session.products);
   return data;
 };
 
@@ -152,7 +173,34 @@ export const initializeChapaPayment = asynchandler(async (req, res) => {
   const firstName = nameParts[0] || "Customer";
   const lastName = nameParts.slice(1).join(" ") || "User";
 
+  // Normalize Ethiopian phone number for Chapa (09xxxxxxxx / 07xxxxxxxx)
+  const digits = String(contactPhone).replace(/\D/g, "");
+  const normalizedPhone = digits.startsWith("251")
+    ? `0${digits.slice(3)}`
+    : digits;
+
   const serverUrl = `${req.protocol}://${req.get("host")}`;
+  const chapaPayload = {
+    amount: totalAmount.toString(),
+    currency,
+    email: req.email || "customer@example.com",
+    first_name: firstName,
+    last_name: lastName,
+    tx_ref: txRef,
+    callback_url: `${serverUrl}/api/payment/chapa/webhook`,
+    return_url: `${origin}/checkout/success?tx_ref=${encodeURIComponent(
+      txRef
+    )}`,
+    customization: {
+      title: "Online Shop",
+      description: "Order payment",
+    },
+  };
+
+  if (/^0[79]\d{8}$/.test(normalizedPhone)) {
+    chapaPayload.phone_number = normalizedPhone;
+  }
+
   const chapaResponse = await fetch(
     "https://api.chapa.co/v1/transaction/initialize",
     {
@@ -161,23 +209,7 @@ export const initializeChapaPayment = asynchandler(async (req, res) => {
         Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        amount: totalAmount.toString(),
-        currency,
-        email: req.email || "customer@example.com",
-        first_name: firstName,
-        last_name: lastName,
-        phone_number: contactPhone,
-        tx_ref: txRef,
-        callback_url: `${serverUrl}/api/payment/chapa/webhook`,
-        return_url: `${origin}/checkout/success?tx_ref=${encodeURIComponent(
-          txRef
-        )}`,
-        customization: {
-          title: "Online Shop",
-          description: "Order payment",
-        },
-      }),
+      body: JSON.stringify(chapaPayload),
     }
   );
 

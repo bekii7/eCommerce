@@ -9,6 +9,8 @@ interface Product {
   images: Array<string>;
   name: string;
   price: string;
+  stock_quantity?: number | null;
+  stock_status?: string;
 }
 
 const Collections = () => {
@@ -71,6 +73,8 @@ const Collections = () => {
               title={product.name}
               price={product.price}
               quantity={1}
+              stockQuantity={product.stock_quantity}
+              stockStatus={product.stock_status}
               collection
             />
           ))}

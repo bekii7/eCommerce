@@ -109,7 +109,7 @@ const CheckoutPage = () => {
                     </div>
                     <p className="w-full">{item.quantity}</p>
                     <div className="flex items-start justify-between">
-                      <p>${(item.price * item.quantity).toFixed(2)}</p>
+                      <p>{(item.price * item.quantity).toFixed(2)} Birr</p>
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
@@ -137,18 +137,18 @@ const CheckoutPage = () => {
             <div className="flex justify-between">
               <p className="font-medium">Delivery Fee</p>
               <p className="font-medium">
-                ${deliveryFee(priceOfCart(cartState.items)).toFixed(2)}
+                {deliveryFee(priceOfCart(cartState.items)).toFixed(2)} Birr
               </p>
             </div>
             <hr className="my-4" />
             <div className="flex justify-between text-lg font-semibold md:text-xl">
               <p>Total</p>
               <p>
-                $
                 {(
                   priceOfCart(cartState.items) +
                   deliveryFee(priceOfCart(cartState.items))
-                ).toFixed(2)}
+                ).toFixed(2)}{" "}
+                Birr
               </p>
             </div>
           </div>

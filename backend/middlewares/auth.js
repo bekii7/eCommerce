@@ -1,36 +1,46 @@
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
+import { supabaseAdmin } from "../config/supabase.js";
 
 dotenv.config({ path: [".env.local", ".env"] });
 
 const hmacSecret = process.env.SUPABASE_JWT_SECRET;
 
-// Prevent the server from starting if the secret is not set
-if (!hmacSecret) {
-  console.error("Please set the SUPABASE_JWT_SECRET environment variable");
-  process.exit(1);
-}
-
-export const authMiddleware = (req, res, next) => {
+export const authMiddleware = async (req, res, next) => {
   let token = req.headers.authorization;
 
-  if (!token) {
+  if (!token || token === "undefined" || token === "null") {
     res.status(401);
-    throw new Error("Unauthorized");
+    return next(new Error("Unauthorized"));
   }
 
   if (token.includes("Bearer")) token = token.split(" ")[1];
 
-  // Validate token
-  jwt.verify(token, hmacSecret, (err, decoded) => {
-    if (err) {
+  // 1. Try fast local HS256 verification when SUPABASE_JWT_SECRET is set
+  if (hmacSecret) {
+    try {
+      const decoded = jwt.verify(token, hmacSecret);
+      req.email = decoded.email;
+      req.id = decoded.sub;
+      return next();
+    } catch {
+      // Fall through to Supabase Auth verification (handles ES256 / rotated keys)
+    }
+  }
+
+  // 2. Fallback: verify token directly via Supabase Admin Auth
+  try {
+    const { data, error } = await supabaseAdmin.auth.getUser(token);
+    if (error || !data?.user) {
       res.status(401);
-      throw new Error(err.message);
+      return next(new Error(error?.message || "Unauthorized"));
     }
 
-    // Attach user id and email to request object to access it later in the handler
-    req.email = decoded.email;
-    req.id = decoded.sub;
-    next(); // Call the next handler if token is valid
-  });
+    req.email = data.user.email;
+    req.id = data.user.id;
+    return next();
+  } catch (err) {
+    res.status(401);
+    return next(new Error(err.message || "Unauthorized"));
+  }
 };

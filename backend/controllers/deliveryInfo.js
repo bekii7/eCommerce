@@ -1,5 +1,5 @@
 import asynchandler from "express-async-handler";
-import { sDatabase } from "../config/supabase.js";
+import { sDatabaseAdmin as sDatabase } from "../config/supabase.js";
 
 // @desc    Get delivery info
 // @route   GET /api/delivery-info/get-infos

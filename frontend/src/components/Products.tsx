@@ -13,6 +13,8 @@ interface Product {
   price: string;
   images: Array<string>;
   category: { id: string | null; name: string };
+  stock_quantity?: number | null;
+  stock_status?: string;
 }
 
 const PRODUCTS_PER_PAGE = 12;
@@ -147,6 +149,8 @@ const Products = () => {
                       img={item.images[0]}
                       price={item.price}
                       quantity={1}
+                      stockQuantity={item.stock_quantity}
+                      stockStatus={item.stock_status}
                     />
                   ))}
             </div>

@@ -1,5 +1,6 @@
 import asynchandler from "express-async-handler";
-import { sDatabase } from "../config/supabase.js";
+import { sDatabaseAdmin as sDatabase } from "../config/supabase.js";
+import { decrementWooCommerceStock } from "../utils/utils.js";
 
 // @desc    Place an order
 // @route   POST /api/order/place-order
@@ -61,6 +62,8 @@ export const placeOrder = asynchandler(async (req, res) => {
     res.status(500);
     throw error;
   }
+
+  await decrementWooCommerceStock(products);
 
   res.status(200).json({ message: "Order placed successfully", data });
 });

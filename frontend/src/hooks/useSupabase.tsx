@@ -1,14 +1,31 @@
 import { useState, useEffect } from "react";
 import { type Session } from "@supabase/supabase-js";
-import { supabaseProjectId, supabase } from "../config";
+import { supabaseProjectId, supabaseUrl, supabase } from "../config";
 
 export const getToken = () => {
-  const storageKey = `sb-${supabaseProjectId}-auth-token`;
-  const sessionDataString = localStorage.getItem(storageKey);
-  const sessionData = JSON.parse(sessionDataString || "null");
-  const token = sessionData?.access_token;
+  const derivedProjectId = (() => {
+    if (supabaseProjectId) return supabaseProjectId;
+    try {
+      return new URL(supabaseUrl).hostname.split(".")[0];
+    } catch {
+      return "";
+    }
+  })();
 
-  return token;
+  const storageKey = `sb-${derivedProjectId}-auth-token`;
+  let sessionDataString = localStorage.getItem(storageKey);
+
+  if (!sessionDataString) {
+    const fallbackKey = Object.keys(localStorage).find(
+      (key) => key.startsWith("sb-") && key.endsWith("-auth-token")
+    );
+    if (fallbackKey) {
+      sessionDataString = localStorage.getItem(fallbackKey);
+    }
+  }
+
+  const sessionData = JSON.parse(sessionDataString || "null");
+  return sessionData?.access_token;
 };
 
 export function useSupabase() {

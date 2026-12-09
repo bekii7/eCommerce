@@ -23,6 +23,8 @@ interface Product {
   discount: number;
   images: Array<string>;
   category: { id: string; name: string };
+  stock_quantity?: number | null;
+  stock_status?: string;
 }
 
 interface Category {
@@ -171,6 +173,8 @@ const BrowsePage = () => {
                 img={product.images[0]}
                 price={product.price}
                 quantity={1}
+                stockQuantity={product.stock_quantity}
+                stockStatus={product.stock_status}
               />
             ))}
           </div>

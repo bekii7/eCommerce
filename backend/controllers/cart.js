@@ -1,5 +1,5 @@
 import asynchandler from "express-async-handler";
-import { sDatabase } from "../config/supabase.js";
+import { sDatabaseAdmin as sDatabase } from "../config/supabase.js";
 
 // @desc    Get items in cart
 // @route   GET /api/cart/get-items
@@ -14,6 +14,10 @@ export const getCart = asynchandler(async (req, res) => {
   if (error) {
     res.status(400);
     throw error;
+  }
+
+  if (!data || data.length === 0) {
+    return res.status(200).json({ items: [], size: 0 });
   }
 
   return res
@@ -60,6 +64,10 @@ export const updateCart = asynchandler(async (req, res) => {
   if (error) {
     res.status(400);
     throw error;
+  }
+
+  if (!data || data.length === 0) {
+    return res.status(200).json({ items: [], size: 0 });
   }
 
   return res

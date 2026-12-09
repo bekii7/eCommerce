@@ -12,6 +12,8 @@ interface ProductCardProps {
   title: string;
   price: string;
   quantity: number;
+  stockQuantity?: number | null;
+  stockStatus?: string;
   collection?: boolean;
   className?: string;
 }
@@ -23,8 +25,11 @@ const ProductCard = ({
   collection,
   id,
   quantity,
+  stockQuantity,
+  stockStatus,
   className,
 }: ProductCardProps) => {
+  const isOutOfStock = stockStatus === "outofstock" || stockQuantity === 0;
   const { cartDispatch } = useCartContext();
   const navigate = useNavigate();
 
@@ -61,16 +66,24 @@ const ProductCard = ({
           {fixLength(title, 48)}
         </p>
         <div className="flex items-center justify-between">
-          <p className="font-bold">$ {price}</p>
+          <div>
+            <p className="font-bold">{price} Birr</p>
+            {isOutOfStock ? (
+              <p className="text-xs font-medium text-red-500">Out of stock</p>
+            ) : typeof stockQuantity === "number" ? (
+              <p className="text-xs text-gray-500">{stockQuantity} left</p>
+            ) : null}
+          </div>
           <button
+            disabled={isOutOfStock}
             onClick={(e) => {
               e.stopPropagation();
               addToCart(id.toString(), title, price, quantity);
             }}
-            className="flex gap-1 px-3 py-2 text-sm text-white bg-orange-500 rounded-full hover:scale-110"
+            className="flex gap-1 px-3 py-2 text-sm text-white bg-orange-500 rounded-full hover:scale-110 disabled:bg-gray-400 disabled:hover:scale-100 disabled:cursor-not-allowed"
           >
             <TiShoppingCart size={20} />
-            <span>add</span>
+            <span>{isOutOfStock ? "sold" : "add"}</span>
           </button>
         </div>
       </div>

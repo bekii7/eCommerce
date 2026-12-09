@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useQueryClient } from "react-query";
 import { PulseLoader } from "react-spinners";
 import { verifyChapaPayment } from "../api";
 import useCartContext from "../hooks/useCartContext";
@@ -8,6 +9,7 @@ import { CartActions } from "../contexts/CartContext";
 const CheckoutSuccessPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { cartDispatch } = useCartContext();
   const txRef = searchParams.get("tx_ref");
 
@@ -42,6 +44,7 @@ const CheckoutSuccessPage = () => {
 
         setPaymentInfo({ amount: data.amount, currency: data.currency });
         cartDispatch({ type: CartActions.CLEAR_CART, from: "placeOrder" });
+        queryClient.invalidateQueries();
         setStatus("paid");
       } catch (err: any) {
         setStatus("error");

@@ -164,18 +164,22 @@ const ProductDetailsPage = () => {
                       {productData.name}
                     </h2>
                     <p className="mb-2 text-lg font-bold text-orange-500 md:text-2xl">
-                      ${productData.price}
+                      {productData.price} Birr
                     </p>
                     <p
                       className={`mb-2 ${
-                        productData.stock_status === "instock"
+                        productData.stock_status === "instock" &&
+                        productData.stock_quantity !== 0
                           ? "text-green-500"
                           : "text-red-500"
                       }`}
                     >
-                      {productData.stock_status === "instock"
-                        ? `Available`
-                        : "Out of Stock"}
+                      {productData.stock_status !== "instock" ||
+                      productData.stock_quantity === 0
+                        ? "Out of Stock"
+                        : typeof productData.stock_quantity === "number"
+                        ? `${productData.stock_quantity} left in stock`
+                        : "Available"}
                     </p>
                   </div>
 
@@ -250,10 +254,14 @@ const ProductDetailsPage = () => {
                           },
                         });
                       }}
-                      className="px-4 py-2 text-sm text-white bg-orange-500 rounded-full text0center"
-                      disabled={productData.stock_quantity === 0}
+                      className="px-4 py-2 text-sm text-white bg-orange-500 rounded-full text0center disabled:bg-gray-400 disabled:cursor-not-allowed"
+                      disabled={
+                        productData.stock_status !== "instock" ||
+                        productData.stock_quantity === 0
+                      }
                     >
-                      {productData.stock_quantity === 0
+                      {productData.stock_status !== "instock" ||
+                      productData.stock_quantity === 0
                         ? "Out of Stock"
                         : "Add to Cart"}
                     </button>
@@ -293,7 +301,7 @@ const ProductDetailsPage = () => {
                       {relatedProduct.name}
                     </p>
                     <p className="text-lg font-bold text-center text-orange-500">
-                      ${relatedProduct.price}
+                      {relatedProduct.price} Birr
                     </p>
                   </Link>
                 ))}

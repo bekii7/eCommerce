@@ -1,3 +1,5 @@
+import wc from "../config/woocommerce.js";
+
 const ProductsProp = [
   "id",
   "name",
@@ -7,6 +9,8 @@ const ProductsProp = [
   "categories",
   "tags",
   "images",
+  "stock_status",
+  "stock_quantity",
   // "attributes",
 ];
 
@@ -82,4 +86,34 @@ export const filterTagData = (data, filter = TagProp) => {
 export const getTagIdByName = (tags, tagName) => {
   const tag = tags.find((t) => t.name.toLowerCase() === tagName.toLowerCase());
   return tag ? tag.id : null;
+};
+
+/**
+ * Decrement WooCommerce stock_quantity for each ordered item.
+ * Requires Read/Write WooCommerce REST API keys and manage_stock enabled on products.
+ */
+export const decrementWooCommerceStock = async (products) => {
+  for (const item of products) {
+    try {
+      const { data: product } = await wc.get(`products/${item.id}`);
+      if (
+        product?.manage_stock ||
+        typeof product?.stock_quantity === "number"
+      ) {
+        const currentQty = Number(product.stock_quantity ?? 0);
+        const orderedQty = Number(item.quantity ?? 0);
+        const newQty = Math.max(0, currentQty - orderedQty);
+
+        await wc.put(`products/${item.id}`, {
+          stock_quantity: newQty,
+          stock_status: newQty > 0 ? "instock" : "outofstock",
+        });
+      }
+    } catch (err) {
+      console.error(
+        `Failed to decrement stock for product ${item.id}:`,
+        err?.response?.data || err.message
+      );
+    }
+  }
 };
