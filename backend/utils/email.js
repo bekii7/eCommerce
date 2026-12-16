@@ -124,11 +124,116 @@ export const sendEmail = async ({ to, subject, html, text }) => {
   const smtpPass = process.env.SMTP_PASS;
   const smtpHost = process.env.SMTP_HOST || "smtp.gmail.com";
   const smtpPort = Number(process.env.SMTP_PORT) || 465;
+  const senderEmail = process.env.EMAIL_FROM_ADDRESS || smtpUser || "harifwear@gmail.com";
   const fromAddress =
-    process.env.EMAIL_FROM ||
-    `${STORE_NAME} <${smtpUser || "harifwear@gmail.com"}>`;
+    process.env.EMAIL_FROM || `${STORE_NAME} <${senderEmail}>`;
 
-  // Option 1: SMTP (Gmail App Password or custom SMTP)
+  // Option 1: Google Apps Script / HTTPS Email Webhook (100% free, no phone verification, sends from harifwear@gmail.com over HTTPS)
+  if (process.env.EMAIL_WEBHOOK_URL) {
+    try {
+      const response = await fetch(process.env.EMAIL_WEBHOOK_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        redirect: "follow",
+        body: JSON.stringify({
+          secret: process.env.EMAIL_WEBHOOK_SECRET || "",
+          to,
+          subject,
+          html,
+          text,
+          fromName: STORE_NAME,
+        }),
+      });
+
+      const bodyText = await response.text();
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${bodyText.slice(0, 200)}`);
+      }
+
+      try {
+        const parsed = JSON.parse(bodyText);
+        if (parsed.ok === false) {
+          throw new Error(parsed.error || "Webhook returned error");
+        }
+      } catch (parseErr) {
+        if (bodyText.toLowerCase().includes("error")) {
+          throw parseErr;
+        }
+      }
+
+      console.log(`[Email] Sent "${subject}" via Email Webhook to ${to}`);
+      return { sent: true };
+    } catch (err) {
+      console.error(`[Email] Email Webhook failed for ${to}:`, err.message);
+      return { sent: false, reason: err.message };
+    }
+  }
+
+  // Option 2: Brevo HTTP API (works over HTTPS, no custom domain needed)
+  if (process.env.BREVO_API_KEY) {
+    try {
+      const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": process.env.BREVO_API_KEY,
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          sender: { name: STORE_NAME, email: senderEmail },
+          to: [{ email: to }],
+          subject,
+          htmlContent: html,
+          textContent: text,
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        throw new Error(errBody);
+      }
+
+      console.log(`[Email] Sent "${subject}" via Brevo to ${to}`);
+      return { sent: true };
+    } catch (err) {
+      console.error(`[Email] Brevo failed for ${to}:`, err.message);
+      return { sent: false, reason: err.message };
+    }
+  }
+
+  // Option 2: Resend REST API (if RESEND_API_KEY is configured)
+  if (process.env.RESEND_API_KEY) {
+    try {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from:
+            process.env.EMAIL_FROM || `${STORE_NAME} <onboarding@resend.dev>`,
+          to: [to],
+          subject,
+          html,
+          text,
+        }),
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text();
+        throw new Error(errBody);
+      }
+
+      console.log(`[Email] Sent "${subject}" via Resend to ${to}`);
+      return { sent: true };
+    } catch (err) {
+      console.error(`[Email] Resend failed for ${to}:`, err.message);
+      return { sent: false, reason: err.message };
+    }
+  }
+
+  // Option 3: SMTP (Gmail App Password or custom SMTP — works locally; blocked on some Render free instances)
   if (smtpUser && smtpPass) {
     try {
       let sentViaNodemailer = false;
@@ -173,38 +278,6 @@ export const sendEmail = async ({ to, subject, html, text }) => {
       return { sent: true };
     } catch (err) {
       console.error(`[Email] SMTP send failed for ${to}:`, err.message);
-      return { sent: false, reason: err.message };
-    }
-  }
-
-  // Option 2: Resend REST API (if RESEND_API_KEY is configured)
-  if (process.env.RESEND_API_KEY) {
-    try {
-      const response = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from:
-            process.env.EMAIL_FROM || `${STORE_NAME} <onboarding@resend.dev>`,
-          to: [to],
-          subject,
-          html,
-          text,
-        }),
-      });
-
-      if (!response.ok) {
-        const errBody = await response.text();
-        throw new Error(errBody);
-      }
-
-      console.log(`[Email] Sent "${subject}" via Resend to ${to}`);
-      return { sent: true };
-    } catch (err) {
-      console.error(`[Email] Resend failed for ${to}:`, err.message);
       return { sent: false, reason: err.message };
     }
   }
