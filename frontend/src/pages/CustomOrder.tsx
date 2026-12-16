@@ -57,6 +57,7 @@ const CustomOrderPage = () => {
 
       setImageId(id);
       setValue("image", id); // Associate image id with the form
+      setValue("imagePath" as any, data.path || getImagePath());
     } catch (err: any) {
       setUploadError(err.message);
     } finally {
@@ -73,25 +74,32 @@ const CustomOrderPage = () => {
     }
   };
 
-  // Remove image and delete it from Supabase if it was uploaded
-  const removeImage = async () => {
-    if (uploading) {
-      toast.error("Upload in progress, please wait.");
-      return;
-    }
-
+  // Clear only the UI preview/state (used after successful submit so the uploaded image is NOT deleted)
+  const resetImageUi = () => {
     setUploadError(null);
     setImagePreview(null);
     const fileInput = document.getElementById("image") as HTMLInputElement;
     if (fileInput) {
       fileInput.value = "";
     }
+    setImageId(null);
+    setValue("image", null);
+    setValue("imagePath" as any, null);
+    imageFileName.current = null;
+  };
 
-    if (imageId) {
-      await supabase.storage.from("c_order_image").remove([getImagePath()]); // Remove image from Supabase storage
-      setImageId(null);
-      setValue("image", null);
-      imageFileName.current = null;
+  // Remove image and delete it from Supabase if the user cancels the upload before submitting
+  const removeImage = async () => {
+    if (uploading) {
+      toast.error("Upload in progress, please wait.");
+      return;
+    }
+
+    const pathToDelete = imageId ? getImagePath() : null;
+    resetImageUi();
+
+    if (pathToDelete) {
+      await supabase.storage.from("c_order_image").remove([pathToDelete]);
     }
   };
 
@@ -128,7 +136,8 @@ const CustomOrderPage = () => {
         "Order submitted successfully! Keep an eye on your email for an update."
       );
 
-      removeImage();
+      resetImageUi();
+      methods.reset();
     } catch (err: any) {
       toast.error(err.message);
     }

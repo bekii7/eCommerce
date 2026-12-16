@@ -85,6 +85,7 @@ export const placeCustomOrder = asynchandler(async (req, res) => {
     productName,
     description,
     image,
+    imagePath,
     externalLink,
     additionalNotes,
     deliveryInfo,
@@ -109,7 +110,8 @@ export const placeCustomOrder = asynchandler(async (req, res) => {
       user_id: req.id,
       p_name: productName,
       p_description: description,
-      p_image_id: image,
+      p_image_id: image || null,
+      p_image_path: imagePath || null,
       p_link: externalLink,
       p_notes: additionalNotes,
       delivery_info: {
