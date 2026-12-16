@@ -1,9 +1,5 @@
 import { useEffect } from "react";
-<<<<<<< HEAD
 import { useNavigate, Outlet, Link, useLocation } from "react-router-dom";
-=======
-import { useNavigate, Outlet, Link } from "react-router-dom";
->>>>>>> 40a510bb83e370e9570320c42887622f16cd2a1f
 import { useAuth } from "@/hooks/useAuth";
 import Loading from "@/components/Loading";
 
@@ -16,15 +12,15 @@ const NAV_LINKS = [
 ];
 
 const AdminLayout = () => {
-  const { user, authenticated, loading, verifying, signOut } = useAuth();
+  const { user, authenticated, loading, signOut } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
-    if (!authenticated && !verifying) {
+    if (!loading && !authenticated) {
       navigate("/sign-in");
     }
-  }, [authenticated, navigate, verifying]);
+  }, [authenticated, loading, navigate]);
 
   const handleLogout = async () => {
     const { error } = await signOut();
@@ -35,11 +31,10 @@ const AdminLayout = () => {
     }
   };
 
-  if (!authenticated || loading) return <Loading />;
+  if (loading || !authenticated) return <Loading />;
 
   return (
     <div className="min-h-screen bg-gray-50">
-<<<<<<< HEAD
       <header className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 bg-white border-b">
         <div className="flex items-center gap-6">
           <Link to="/" className="text-lg font-bold text-orange-600">
@@ -66,19 +61,12 @@ const AdminLayout = () => {
         </div>
 
         <div className="flex items-center gap-4 text-sm text-gray-600">
-=======
-      <header className="flex items-center justify-between px-6 py-4 bg-white border-b">
-        <Link to={"/"} className="text-lg font-semibold text-orange-600">
-          Harifwear Admin
-        </Link>
-        <div className="flex flex-col items-center gap-4 text-sm text-gray-600 sm:flex-row">
->>>>>>> 40a510bb83e370e9570320c42887622f16cd2a1f
           <span>{user?.email}</span>
           <button
             onClick={handleLogout}
-            className="px-3 py-1 font-semibold text-white bg-orange-600 rounded cursor-pointer md:font-medium hover:bg-orange-500"
+            className="px-3 py-1 text-white bg-orange-600 rounded hover:bg-orange-500 cursor-pointer"
           >
-            Log out
+            Logout
           </button>
         </div>
       </header>
