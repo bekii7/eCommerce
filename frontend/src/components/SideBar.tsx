@@ -1,6 +1,6 @@
 import { MdEmail } from "react-icons/md";
 import { TiShoppingCart } from "react-icons/ti";
-import { FaCamera } from "react-icons/fa";
+import { FaInstagram } from "react-icons/fa";
 import SmallLink from "./ui/small-link";
 import useCartContext from "../hooks/useCartContext";
 import { Link } from "react-router-dom";
@@ -50,10 +50,14 @@ export const SideBar = () => {
         />
       </div>
       <div className="flex flex-col gap-4">
-        <SmallLink>
-          <FaCamera size={16} />
+        <SmallLink
+          href="https://www.instagram.com/harif_wear?utm_source=ig_web_button_share_sheet&fqnt=ZDNlZDc0MzIxNw=="
+          external
+          title="Harif Wear on Instagram"
+        >
+          <FaInstagram size={16} />
         </SmallLink>
-        <SmallLink>
+        <SmallLink href="mailto:harifwear@gmail.com" title="Email Harif Wear">
           <MdEmail size={16} />
         </SmallLink>
       </div>

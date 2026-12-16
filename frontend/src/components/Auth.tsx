@@ -1,6 +1,6 @@
 import { useSupabase } from "../hooks/useSupabase";
-import { useEffect } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { Auth } from "@supabase/auth-ui-react";
 import { type ViewType } from "@supabase/auth-ui-shared";
@@ -88,18 +88,54 @@ const AuthPage = ({ view }: { view?: ViewType }) => {
     },
   };
 
+  const [activeView, setActiveView] = useState<ViewType>(view || "sign_in");
+
   return (
     <div className="w-full max-w-sm">
       {!loading && !error && (
-        <Auth
-          supabaseClient={supabase}
-          appearance={{ theme }}
-          providers={["google", "facebook"]}
-          view={view || "sign_in"}
-          socialLayout="vertical"
-          redirectTo=""
-          theme="default"
-        />
+        <>
+          <Auth
+            supabaseClient={supabase}
+            appearance={{ theme }}
+            providers={["google", "facebook"]}
+            view={activeView}
+            showLinks={false}
+            socialLayout="vertical"
+            redirectTo=""
+            theme="default"
+          />
+          <div className="flex flex-col items-center gap-1.5 mt-3 text-xs text-gray-500">
+            {activeView === "sign_in" ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setActiveView("forgotten_password")}
+                  className="underline hover:text-gray-800"
+                >
+                  Forgot your password?
+                </button>
+                <p>
+                  Don&apos;t have an account?{" "}
+                  <Link
+                    to="/sign-up"
+                    state={location.state}
+                    className="font-semibold text-orange-600 underline hover:text-orange-500"
+                  >
+                    Sign up
+                  </Link>
+                </p>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setActiveView("sign_in")}
+                className="underline hover:text-gray-800"
+              >
+                Back to Sign in
+              </button>
+            )}
+          </div>
+        </>
       )}
     </div>
   );

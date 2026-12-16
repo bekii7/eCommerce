@@ -95,16 +95,20 @@ const DeliveryInfoForm = ({ className }: { className?: string }) => {
         </label>
         <input
           type="tel"
+          inputMode="numeric"
+          maxLength={15}
           id="contactPhone"
+          onInput={(e) => {
+            e.currentTarget.value = e.currentTarget.value.replace(/\D/g, "");
+          }}
           {...register("deliveryInfo.contactPhone", {
             required: "Contact Phone is required",
             pattern: {
-              value:
-                /^[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}$/,
-              message: "Please enter a valid phone number",
+              value: /^[0-9]{9,15}$/,
+              message: "Phone number must contain only numbers (9–15 digits)",
             },
           })}
-          placeholder="Enter your phone number"
+          placeholder="0911223344"
           className="block w-full px-4 py-2 mt-1 duration-300 border border-gray-300 rounded-md shadow-sm outline-none focus:border-orange-500"
         />
         {errors.deliveryInfo?.contactPhone && (

@@ -10,6 +10,23 @@ import {
 } from "../controllers/products.js";
 
 import { authMiddleware } from "../middlewares/auth.js";
+import { adminAuthMiddleware } from "../middlewares/adminAuth.js";
+import {
+  adminLogout,
+  adminSignIn,
+  deleteAdminCustomOrder,
+  deleteAdminOrder,
+  getAdminCurrentUser,
+  getAdminCustomOrders,
+  getAdminOrders,
+  getAdminUserById,
+  getAdminUsers,
+  refreshAdminSession,
+  reviewOrderReceipt,
+  updateAdminCustomOrder,
+  updateAdminOrderStatus,
+  updateAdminUserRole,
+} from "../controllers/admin.js";
 import { placeCustomOrder, placeOrder } from "../controllers/order.js";
 import { getInfos, saveInfo } from "../controllers/deliveryInfo.js";
 import { getCart, updateCart } from "../controllers/cart.js";
@@ -20,6 +37,7 @@ import {
   chapaWebhook,
   completeMockChapaPayment,
   initializeChapaPayment,
+  submitReceiptOrder,
   verifyChapaPayment,
 } from "../controllers/payment.js";
 
@@ -41,6 +59,7 @@ authRouter.route("/sign-up").get(() => {});
 authRouter.route("/sign-in").get(() => {});
 authRouter.route("/verify-email").get(() => {});
 authRouter.route("/reset-password").get(() => {});
+authRouter.route("/refresh").post(refreshAdminSession);
 
 // USER ROUTER
 export const userRouter = express.Router();
@@ -74,7 +93,30 @@ paymentRouter.use(authMiddleware);
 paymentRouter.route("/chapa/initialize").post(initializeChapaPayment);
 paymentRouter.route("/chapa/mock-complete").post(completeMockChapaPayment);
 paymentRouter.route("/chapa/verify/:txRef").get(verifyChapaPayment);
+paymentRouter.route("/receipt/submit").post(submitReceiptOrder);
 
 // TEST ROUTER
 export const testRouter = express.Router();
 testRouter.route("/").get(expressAsyncHandler(async (req, res) => {}));
+
+// ADMIN ROUTER
+export const adminRouter = express.Router();
+adminRouter.route("/auth/sign-in").post(adminSignIn);
+adminRouter.route("/auth/logout").post(adminLogout);
+adminRouter.route("/auth/refresh").post(refreshAdminSession);
+adminRouter.use(adminAuthMiddleware);
+adminRouter.route("/auth/user").get(getAdminCurrentUser);
+adminRouter.route("/order/custom").get(getAdminCustomOrders);
+adminRouter
+  .route("/order/custom/:customOrderId")
+  .patch(updateAdminCustomOrder)
+  .delete(deleteAdminCustomOrder);
+adminRouter.route("/order").get(getAdminOrders);
+adminRouter.route("/order/:orderId/receipt").patch(reviewOrderReceipt);
+adminRouter
+  .route("/order/:orderId")
+  .patch(updateAdminOrderStatus)
+  .delete(deleteAdminOrder);
+adminRouter.route("/users").get(getAdminUsers);
+adminRouter.route("/user/:userId").get(getAdminUserById);
+adminRouter.route("/user/:userId/role").patch(updateAdminUserRole);

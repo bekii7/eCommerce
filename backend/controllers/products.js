@@ -1,6 +1,7 @@
 import asynchandler from "express-async-handler";
 import wc from "../config/woocommerce.js";
 import {
+  PRICE_MULTIPLIER,
   filterProductsData,
   filterProductData,
   filterTagData,
@@ -20,8 +21,12 @@ export const getProducts = asynchandler(async (req, res) => {
     per_page: per_page || 10,
     page: page || 1,
     category: category || null,
-    min_price: min_price || null,
-    max_price: max_price || null,
+    min_price: min_price
+      ? Math.floor(Number(min_price) / PRICE_MULTIPLIER)
+      : null,
+    max_price: max_price
+      ? Math.ceil(Number(max_price) / PRICE_MULTIPLIER)
+      : null,
   });
 
   try {

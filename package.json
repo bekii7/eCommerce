@@ -6,7 +6,9 @@
   "scripts": {
     "client": "npm run dev --prefix frontend",
     "server": "npm run dev --prefix backend",
-    "dev": "concurrently \"npm run client\" \"npm run server\""
+    "admin": "npm run dev --prefix harifwear-admin -- --port 5174",
+    "dev": "concurrently \"npm run client\" \"npm run server\"",
+    "dev:all": "concurrently \"npm run server\" \"npm run client\" \"npm run admin\""
   },
   "author": "rediet",
   "license": "ISC",

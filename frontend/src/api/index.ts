@@ -149,6 +149,29 @@ export const verifyChapaPayment = async (txRef: string) => {
   return response;
 };
 
+export const submitReceiptOrder = async ({
+  body,
+}: {
+  body: {
+    products: cartItem[];
+    deliveryInfo: DeliveryInfo;
+    receiptDataUrl: string;
+    receiptFileName?: string;
+    transactionRef?: string;
+  };
+}) => {
+  const response = await fetch(`${baseServerUrl}/api/payment/receipt/submit`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      authorization: getToken(),
+    },
+    body: JSON.stringify(body),
+  });
+
+  return response;
+};
+
 export const placeCustomOrder = async ({
   body,
 }: {
@@ -192,9 +215,27 @@ export const updateCartItems = async (cartItems: cartItem[]) => {
   return response;
 };
 
-export const updateUser = async (email?: string, username?: string) => {
-  if (!email && !username)
-    throw new Error("Email and/or username is required!");
+export const updateUser = async ({
+  email,
+  username,
+  fullName,
+  phone,
+  gender,
+}: {
+  email?: string;
+  username?: string;
+  fullName?: string;
+  phone?: string;
+  gender?: string;
+}) => {
+  if (
+    !email &&
+    !username &&
+    fullName === undefined &&
+    phone === undefined &&
+    gender === undefined
+  )
+    throw new Error("At least one profile field is required!");
 
   const response = await fetch(`${baseServerUrl}/api/user/update-profile`, {
     method: "POST",
@@ -202,7 +243,7 @@ export const updateUser = async (email?: string, username?: string) => {
       "Content-Type": "application/json",
       authorization: getToken(),
     },
-    body: JSON.stringify({ email: email, username: username }),
+    body: JSON.stringify({ email, username, fullName, phone, gender }),
   });
 
   return response;

@@ -19,7 +19,13 @@ import { toastUpdateConfig } from "../config";
 
 const Profile = () => {
   const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState({ email: "", username: "" });
+  const [profile, setProfile] = useState({
+    email: "",
+    username: "",
+    fullName: "",
+    phone: "",
+    gender: "",
+  });
   const [accordionValue, setAccordionValue] = useState(""); // For toggling edit mode accordion
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -39,7 +45,11 @@ const Profile = () => {
       }
       setProfile({
         email: user?.email || "",
-        username: user?.user_metadata.username || "",
+        username: user?.user_metadata?.username || "",
+        fullName:
+          user?.user_metadata?.full_name || user?.user_metadata?.name || "",
+        phone: user?.user_metadata?.phone || "",
+        gender: user?.user_metadata?.gender || "",
       });
       setLoading(false);
     };
@@ -49,18 +59,32 @@ const Profile = () => {
 
   // Handle profile updates (like email or username)
   const handleUpdateProfile = async () => {
+    if (profile.phone && !/^[0-9]{9,15}$/.test(profile.phone)) {
+      toast.error("Phone number must contain only numbers (9–15 digits).");
+      return;
+    }
     setIsSaving(true);
     try {
-      const response = await updateUser(profile.email, profile.username);
+      const response = await updateUser({
+        email: profile.email,
+        username: profile.username,
+        fullName: profile.fullName,
+        phone: profile.phone,
+        gender: profile.gender,
+      });
 
       if (!response.ok) {
         toast.error("Failed to update profile");
       } else {
         const data = await response.json();
+        await supabase.auth.refreshSession();
         toast.success("Profile updated successfully!");
         setProfile({
           email: data.user.email || "",
-          username: data.user.user_metadata.username,
+          username: data.user.user_metadata?.username || "",
+          fullName: data.user.user_metadata?.full_name || "",
+          phone: data.user.user_metadata?.phone || "",
+          gender: data.user.user_metadata?.gender || "",
         });
         setAccordionValue("");
       }
@@ -148,8 +172,20 @@ const Profile = () => {
                     {renderInitials()}
                   </div>
                   <div className="flex flex-col items-start justify-center">
-                    <h3 className="text-lg font-medium">{profile.email}</h3>
-                    <p className="text-sm text-gray-500">{profile.username}</p>
+                    <h3 className="text-lg font-medium">
+                      {profile.fullName || profile.email}
+                    </h3>
+                    <p className="text-sm text-gray-500">
+                      {profile.username ? `@${profile.username} • ` : ""}
+                      {profile.email}
+                    </p>
+                    {(profile.phone || profile.gender) && (
+                      <p className="text-xs text-gray-400 capitalize">
+                        {[profile.phone, profile.gender]
+                          .filter(Boolean)
+                          .join(" • ")}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="sm:opacity-0 p-2 mx-4 text-sm font-medium text-white transition-all bg-orange-500 rounded-md group-hover:opacity-100 group-data-[state=open]:opacity-100 hover:bg-orange-600">
@@ -161,13 +197,13 @@ const Profile = () => {
               <div className="mt-6">
                 <h3 className="mb-4 text-xl">Edit Profile</h3>
                 <div className="mb-4 space-y-1">
-                  <label className="block text-sm font-medium">Email</label>
+                  <label className="block text-sm font-medium">Full Name</label>
                   <input
-                    type="email"
-                    name="profile_email"
-                    value={profile.email}
+                    type="text"
+                    name="profile_fullname"
+                    value={profile.fullName}
                     onChange={(e) =>
-                      setProfile({ ...profile, email: e.target.value })
+                      setProfile({ ...profile, fullName: e.target.value })
                     }
                     className="w-full p-2 duration-300 border rounded-md outline-none focus:border-orange-500"
                   />
@@ -180,6 +216,55 @@ const Profile = () => {
                     value={profile.username}
                     onChange={(e) =>
                       setProfile({ ...profile, username: e.target.value })
+                    }
+                    className="w-full p-2 duration-300 border rounded-md outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="mb-4 space-y-1">
+                  <label className="block text-sm font-medium">
+                    Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    maxLength={15}
+                    name="profile_phone"
+                    value={profile.phone}
+                    onChange={(e) =>
+                      setProfile({
+                        ...profile,
+                        phone: e.target.value.replace(/\D/g, ""),
+                      })
+                    }
+                    className="w-full p-2 duration-300 border rounded-md outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="mb-4 space-y-1">
+                  <label className="block text-sm font-medium">Gender</label>
+                  <select
+                    name="profile_gender"
+                    value={profile.gender}
+                    onChange={(e) =>
+                      setProfile({ ...profile, gender: e.target.value })
+                    }
+                    className="w-full p-2 bg-white duration-300 border rounded-md outline-none focus:border-orange-500"
+                  >
+                    <option value="" disabled>
+                      Select gender
+                    </option>
+                    <option value="male">Male</option>
+                    <option value="female">Female</option>
+                  </select>
+                </div>
+                <div className="mb-4 space-y-1">
+                  <label className="block text-sm font-medium">Email</label>
+                  <input
+                    type="email"
+                    name="profile_email"
+                    value={profile.email}
+                    onChange={(e) =>
+                      setProfile({ ...profile, email: e.target.value })
                     }
                     className="w-full p-2 duration-300 border rounded-md outline-none focus:border-orange-500"
                   />

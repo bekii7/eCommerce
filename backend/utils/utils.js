@@ -1,5 +1,19 @@
 import wc from "../config/woocommerce.js";
 
+export const PRICE_MULTIPLIER = Number(process.env.PRICE_MULTIPLIER) || 23;
+
+export const multiplyProductPriceNumber = (rawPrice) => {
+  const parsed = parseFloat(rawPrice);
+  if (Number.isNaN(parsed)) return 0;
+  return Number((parsed * PRICE_MULTIPLIER).toFixed(2));
+};
+
+export const multiplyProductPrice = (rawPrice) => {
+  const parsed = parseFloat(rawPrice);
+  if (Number.isNaN(parsed)) return rawPrice;
+  return (parsed * PRICE_MULTIPLIER).toFixed(2);
+};
+
 const ProductsProp = [
   "id",
   "name",
@@ -36,9 +50,10 @@ const CategoryProp = ["id", "name", "slug", "description", "image"];
 const TagProp = ["id", "name", "slug"];
 
 export const filterProductsData = (data, filter = ProductsProp) => {
-  // modify the images prop to be a list of srcs
+  // modify the images prop to be a list of srcs and apply *23 price multiplier
   data.forEach((item) => {
     item.images = item.images.map((img) => img.src);
+    item.price = multiplyProductPrice(item.price);
   });
 
   // filter only the required props and return
@@ -50,8 +65,9 @@ export const filterProductsData = (data, filter = ProductsProp) => {
 };
 
 export const filterProductData = (data, filter = ProductProp) => {
-  // modify the images prop to be a list of srcs
+  // modify the images prop to be a list of srcs and apply *23 price multiplier
   data.images = data.images.map((img) => img.src);
+  data.price = multiplyProductPrice(data.price);
 
   // filter only the required props and return
   return Object.fromEntries(

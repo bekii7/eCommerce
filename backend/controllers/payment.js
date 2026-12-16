@@ -1,20 +1,39 @@
 import crypto from "crypto";
 import asynchandler from "express-async-handler";
-import { sDatabaseAdmin as sDatabase } from "../config/supabase.js";
+import { supabaseAdmin, sDatabaseAdmin as sDatabase } from "../config/supabase.js";
 import wc from "../config/woocommerce.js";
-import { decrementWooCommerceStock } from "../utils/utils.js";
+import {
+  decrementWooCommerceStock,
+  multiplyProductPriceNumber,
+} from "../utils/utils.js";
 
 // In-memory store for mock and pending Chapa payment sessions
 const paymentSessions = new Map();
+
+const RECEIPT_BUCKET = "payment_receipts";
+let receiptBucketVerified = false;
 
 const isMockMode = () =>
   process.env.CHAPA_MOCK === "true" || !process.env.CHAPA_SECRET_KEY;
 
 const calculateDeliveryFee = (subtotal) => subtotal * 0.05;
 
+const ensureReceiptsBucket = async () => {
+  if (receiptBucketVerified) return;
+  const { data: existing } = await supabaseAdmin.storage.getBucket(
+    RECEIPT_BUCKET
+  );
+  if (!existing) {
+    await supabaseAdmin.storage.createBucket(RECEIPT_BUCKET, {
+      public: false,
+      fileSizeLimit: 8 * 1024 * 1024,
+    });
+  }
+  receiptBucketVerified = true;
+};
+
 /**
- * Resolve authoritative product prices from WooCommerce when available,
- * falling back to validated positive client prices if WooCommerce is unreachable.
+ * Resolve authoritative product prices and validate stock from WooCommerce when available.
  */
 const resolveOrderItems = async (products) => {
   const resolved = [];
@@ -31,9 +50,9 @@ const resolveOrderItems = async (products) => {
     try {
       const wcRes = await wc.get(`products/${id}`);
       const wcProduct = wcRes?.data;
-      const wcPrice = parseFloat(wcProduct?.price);
-      if (!Number.isNaN(wcPrice) && wcPrice > 0) {
-        unitPrice = wcPrice;
+      const convertedWcPrice = multiplyProductPriceNumber(wcProduct?.price);
+      if (convertedWcPrice > 0) {
+        unitPrice = convertedWcPrice;
       }
 
       if (wcProduct?.stock_status === "outofstock") {
@@ -68,36 +87,226 @@ const resolveOrderItems = async (products) => {
   return resolved;
 };
 
-const saveOrderToDatabase = async (session) => {
-  if (session.orderSaved) return session.orderData;
-
+const insertOrderWithPaymentColumns = async ({
+  userId,
+  products,
+  deliveryInfo,
+  subtotal,
+  deliveryFee,
+  totalItems,
+  paymentMethod,
+  paymentStatus,
+  paymentRef,
+  receiptImagePath,
+}) => {
   const { fullName, contactPhone, address, city, deliveryInstructions } =
-    session.deliveryInfo;
+    deliveryInfo;
+
+  const deliveryInfoJson = {
+    fullName,
+    contactPhone,
+    address,
+    city,
+    deliveryInstructions,
+    paymentMethod,
+    paymentStatus,
+    paymentRef: paymentRef || null,
+    receiptImagePath: receiptImagePath || null,
+  };
+
+  const fullPayload = {
+    user_id: userId,
+    products,
+    delivery_info: deliveryInfoJson,
+    subtotal,
+    delivery_fee: deliveryFee,
+    total_items: totalItems,
+    payment_method: paymentMethod,
+    payment_status: paymentStatus,
+    payment_ref: paymentRef || null,
+    receipt_image_path: receiptImagePath || null,
+  };
 
   const { data, error } = await sDatabase
     .from("order")
-    .insert({
-      user_id: session.userId,
-      products: session.products,
-      delivery_info: {
-        fullName,
-        contactPhone,
-        address,
-        city,
-        deliveryInstructions,
-      },
-    })
+    .insert(fullPayload)
     .select();
 
-  if (error) {
-    throw error;
+  if (!error) return data;
+
+  // Fallback if receipt_payment_migration.sql has not been executed yet
+  if (
+    error.code === "42703" ||
+    error.code === "PGRST204" ||
+    String(error.message || "").includes("column")
+  ) {
+    const fallbackPayload = {
+      user_id: userId,
+      products,
+      delivery_info: deliveryInfoJson,
+      subtotal,
+      delivery_fee: deliveryFee,
+      total_items: totalItems,
+    };
+    const fallbackRes = await sDatabase
+      .from("order")
+      .insert(fallbackPayload)
+      .select();
+
+    if (fallbackRes.error) throw fallbackRes.error;
+    return fallbackRes.data;
   }
+
+  throw error;
+};
+
+const saveOrderToDatabase = async (session) => {
+  if (session.orderSaved) return session.orderData;
+
+  const subtotal = session.products.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+  const deliveryFee = Number(calculateDeliveryFee(subtotal).toFixed(2));
+  const totalItems = session.products.reduce(
+    (sum, item) => sum + Number(item.quantity || 0),
+    0
+  );
+
+  const data = await insertOrderWithPaymentColumns({
+    userId: session.userId,
+    products: session.products,
+    deliveryInfo: session.deliveryInfo,
+    subtotal: Number(subtotal.toFixed(2)),
+    deliveryFee,
+    totalItems,
+    paymentMethod: "chapa",
+    paymentStatus: "paid",
+    paymentRef: session.txRef,
+    receiptImagePath: null,
+  });
 
   session.orderSaved = true;
   session.orderData = data;
   await decrementWooCommerceStock(session.products);
   return data;
 };
+
+// @desc    Submit order with uploaded payment receipt photo (awaiting admin approval)
+// @route   POST /api/payment/receipt/submit
+// @access  Private
+export const submitReceiptOrder = asynchandler(async (req, res) => {
+  const {
+    products,
+    deliveryInfo,
+    receiptDataUrl,
+    receiptFileName,
+    transactionRef,
+  } = req.body;
+
+  if (!products || !deliveryInfo) {
+    res.status(400);
+    throw new Error("Products and delivery information are required!");
+  }
+
+  if (!Array.isArray(products) || !products.length) {
+    res.status(400);
+    throw new Error("Cart is empty!");
+  }
+
+  const { fullName, contactPhone, address } = deliveryInfo;
+  if (!fullName || !contactPhone || !address) {
+    res.status(400);
+    throw new Error("Delivery information is not complete!");
+  }
+
+  if (!receiptDataUrl || typeof receiptDataUrl !== "string") {
+    res.status(400);
+    throw new Error("Please upload a photo of your payment receipt!");
+  }
+
+  const match = receiptDataUrl.match(
+    /^data:(image\/(?:png|jpeg|jpg|webp|gif));base64,(.+)$/i
+  );
+  if (!match) {
+    res.status(400);
+    throw new Error(
+      "Invalid receipt file format. Please upload a PNG, JPG, or WEBP image."
+    );
+  }
+
+  const mimeType = match[1].toLowerCase();
+  const base64Data = match[2];
+  const fileBuffer = Buffer.from(base64Data, "base64");
+
+  if (fileBuffer.length > 8 * 1024 * 1024) {
+    res.status(400);
+    throw new Error("Receipt image is too large (max 8MB).");
+  }
+
+  let resolvedProducts;
+  try {
+    resolvedProducts = await resolveOrderItems(products);
+  } catch (err) {
+    res.status(err.statusCode || 400);
+    throw err;
+  }
+
+  await ensureReceiptsBucket();
+
+  const extFromMime = mimeType.split("/")[1].replace("jpeg", "jpg");
+  const safeBaseName = String(receiptFileName || "receipt")
+    .replace(/[^a-zA-Z0-9._-]/g, "_")
+    .slice(0, 40);
+  const storagePath = `${req.id}/${Date.now()}-${crypto
+    .randomUUID()
+    .slice(0, 8)}-${safeBaseName}.${extFromMime}`;
+
+  const { error: uploadError } = await supabaseAdmin.storage
+    .from(RECEIPT_BUCKET)
+    .upload(storagePath, fileBuffer, {
+      contentType: mimeType,
+      upsert: false,
+    });
+
+  if (uploadError) {
+    res.status(500);
+    throw new Error(`Failed to upload receipt image: ${uploadError.message}`);
+  }
+
+  const subtotal = resolvedProducts.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+  const deliveryFee = Number(calculateDeliveryFee(subtotal).toFixed(2));
+  const totalAmount = Number((subtotal + deliveryFee).toFixed(2));
+  const totalItems = resolvedProducts.reduce(
+    (sum, item) => sum + Number(item.quantity || 0),
+    0
+  );
+
+  const data = await insertOrderWithPaymentColumns({
+    userId: req.id,
+    products: resolvedProducts,
+    deliveryInfo,
+    subtotal: Number(subtotal.toFixed(2)),
+    deliveryFee,
+    totalItems,
+    paymentMethod: "receipt",
+    paymentStatus: "pending_verification",
+    paymentRef: transactionRef ? String(transactionRef).trim() : null,
+    receiptImagePath: storagePath,
+  });
+
+  return res.status(201).json({
+    message: "Order placed! Your receipt is awaiting admin approval.",
+    orderId: data?.[0]?.id,
+    amount: totalAmount,
+    currency: process.env.CHAPA_CURRENCY || "ETB",
+    paymentMethod: "receipt",
+    paymentStatus: "pending_verification",
+  });
+});
 
 // @desc    Initialize Chapa (or Chapa Mock) payment session
 // @route   POST /api/payment/chapa/initialize
@@ -107,7 +316,9 @@ export const initializeChapaPayment = asynchandler(async (req, res) => {
 
   if (!products || !deliveryInfo) {
     res.status(400);
-    throw new Error("Cannot initialize payment without products and delivery info!");
+    throw new Error(
+      "Cannot initialize payment without products and delivery info!"
+    );
   }
 
   if (!Array.isArray(products) || !products.length) {
@@ -138,8 +349,7 @@ export const initializeChapaPayment = asynchandler(async (req, res) => {
   const currency = process.env.CHAPA_CURRENCY || "ETB";
   const txRef = `chapa-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
 
-  const origin =
-    frontendUrl || req.headers.origin || "http://localhost:5173";
+  const origin = frontendUrl || req.headers.origin || "http://localhost:5173";
 
   const session = {
     txRef,
@@ -173,7 +383,6 @@ export const initializeChapaPayment = asynchandler(async (req, res) => {
   const firstName = nameParts[0] || "Customer";
   const lastName = nameParts.slice(1).join(" ") || "User";
 
-  // Normalize Ethiopian phone number for Chapa (09xxxxxxxx / 07xxxxxxxx)
   const digits = String(contactPhone).replace(/\D/g, "");
   const normalizedPhone = digits.startsWith("251")
     ? `0${digits.slice(3)}`
