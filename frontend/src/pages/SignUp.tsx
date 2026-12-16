@@ -6,6 +6,7 @@ import { ClipLoader } from "react-spinners";
 import { toast } from "react-toastify";
 import { useSupabase } from "../hooks/useSupabase";
 import useCartContext from "../hooks/useCartContext";
+import { siteUrl } from "../config";
 
 const SignUpPage = () => {
   const { session, supabase } = useSupabase();
@@ -35,7 +36,7 @@ const SignUpPage = () => {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: window.location.origin,
+        redirectTo: siteUrl,
       },
     });
     if (error) {
@@ -85,6 +86,7 @@ const SignUpPage = () => {
         email: email.trim(),
         password,
         options: {
+          emailRedirectTo: siteUrl,
           data: {
             full_name: fullName.trim(),
             username: username.trim(),

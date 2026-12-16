@@ -17,6 +17,7 @@ import {
   submitReceiptOrder,
 } from "../api";
 import { useDeliveryInfoContext } from "../contexts/DeliveryInfoContext";
+import { siteUrl } from "../config";
 
 type PaymentChoice = "chapa" | "receipt";
 
@@ -117,7 +118,7 @@ const CheckoutPage = () => {
         body: {
           products: cartState.items,
           ...data,
-          frontendUrl: window.location.origin,
+          frontendUrl: siteUrl,
         },
       });
 

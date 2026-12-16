@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Auth } from "@supabase/auth-ui-react";
 import { type ViewType } from "@supabase/auth-ui-shared";
 import useCartContext from "../hooks/useCartContext";
+import { siteUrl } from "../config";
 
 const AuthPage = ({ view }: { view?: ViewType }) => {
   const { session, supabase, loading, error } = useSupabase();
@@ -101,7 +102,7 @@ const AuthPage = ({ view }: { view?: ViewType }) => {
             view={activeView}
             showLinks={false}
             socialLayout="vertical"
-            redirectTo=""
+            redirectTo={siteUrl}
             theme="default"
           />
           <div className="flex flex-col items-center gap-1.5 mt-3 text-xs text-gray-500">

@@ -27,6 +27,7 @@ app.set("trust proxy", 1);
 const normalizeOrigin = (url) => String(url || "").trim().replace(/\/$/, "");
 
 const allowedOrigins = [
+  "https://harifwear.vercel.app",
   "https://onlineshet.netlify.app",
   "http://localhost:5173",
   "http://localhost:5174",
