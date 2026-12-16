@@ -150,15 +150,21 @@ export const sendEmail = async ({ to, subject, html, text }) => {
         throw new Error(`HTTP ${response.status}: ${bodyText.slice(0, 200)}`);
       }
 
+      let parsed;
       try {
-        const parsed = JSON.parse(bodyText);
-        if (parsed.ok === false) {
-          throw new Error(parsed.error || "Webhook returned error");
-        }
-      } catch (parseErr) {
-        if (bodyText.toLowerCase().includes("error")) {
-          throw parseErr;
-        }
+        parsed = JSON.parse(bodyText);
+      } catch {
+        throw new Error(
+          `Webhook returned non-JSON (check Apps Script "Who has access: Anyone" and /exec URL): ${bodyText
+            .replace(/<[^>]+>/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 160)}`
+        );
+      }
+
+      if (!parsed?.ok) {
+        throw new Error(parsed?.error || "Webhook returned ok: false");
       }
 
       console.log(`[Email] Sent "${subject}" via Email Webhook to ${to}`);

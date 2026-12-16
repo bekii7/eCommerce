@@ -445,6 +445,7 @@ export const reviewOrderReceipt = asynchandler(async (req, res) => {
       ? "Receipt approved and payment confirmed"
       : "Receipt rejected and order cancelled",
     emailSent: emailResult.sent,
+    emailReason: emailResult.reason || null,
     order: updateRes.data?.[0],
   });
 });
@@ -563,6 +564,7 @@ export const updateAdminOrderStatus = asynchandler(async (req, res) => {
   res.status(200).json({
     message: "Order status updated",
     emailSent: emailResult.sent,
+    emailReason: emailResult.reason || null,
     order: updateRes.data?.[0],
   });
 });
